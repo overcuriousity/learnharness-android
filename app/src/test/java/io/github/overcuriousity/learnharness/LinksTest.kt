@@ -43,6 +43,16 @@ class LinksTest {
     )
 
     @Test
+    fun onlyTheServerGetsTheLogin() {
+        assertEquals(true, mayLogIn(server, "learn.example.org"))
+        assertEquals(true, mayLogIn(server, "LEARN.example.org"))
+        for (host in listOf("other.example", "learn.example.org.evil.example", "example.org", "")) assertEquals(host, false, mayLogIn(server, host))
+        val ipv6 = ServerAddress("[fd00::1]", 443)
+        assertEquals(true, mayLogIn(ipv6, "[fd00::1]"))
+        assertEquals(true, mayLogIn(ipv6, "fd00::1"))
+    }
+
+    @Test
     fun theDefaultPortMayBeWritten() {
         val plain = ServerAddress("learn.example.org", 443)
         assertEquals(LinkTarget.STAY, linkTarget(plain, "https://learn.example.org:443/a"))

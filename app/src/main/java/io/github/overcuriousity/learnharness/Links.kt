@@ -41,3 +41,4 @@ internal fun originOf(url: String): Pair<String, Int>? {
     val (scheme, authority) = WEB_URL.matchEntire(url)?.destructured ?: return null
     return if (scheme.equals("https", ignoreCase = true)) hostAndPort(authority, 443) else null
 }
+internal fun mayLogIn(server: ServerAddress, host: String) = false

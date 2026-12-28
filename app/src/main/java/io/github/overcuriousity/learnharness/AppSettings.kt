@@ -42,6 +42,4 @@ class AppSettings(context: Context) {
     var ePaperLook: Boolean
         get() = store.getBoolean("ePaperLook", true)
         set(value) = store.edit { putBoolean("ePaperLook", value) }
-
-    fun clear() = store.edit { clear() }
 }

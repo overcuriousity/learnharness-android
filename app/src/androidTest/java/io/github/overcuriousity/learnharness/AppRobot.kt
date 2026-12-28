@@ -27,7 +27,7 @@ class AppRobot : AutoCloseable {
             CookieManager.getInstance().removeAllCookies(null)
             WebStorage.getInstance().deleteAllData()
         }
-        AppSettings(context).clear()
+        for (file in listOf("settings", "login")) context.deleteSharedPreferences(file)
     }
 
     fun launch() = apply { scenario = ActivityScenario.launch(MainActivity::class.java) }
@@ -61,7 +61,8 @@ class AppRobot : AutoCloseable {
         onMain { views().filterIsInstance<TextView>().first { it.text.toString() == text && it.isClickable }.performClick() }
     }
 
-    fun type(text: String) = onMain { views().filterIsInstance<EditText>().first().setText(text) }
+    fun type(text: String, field: String = "Server address") =
+        onMain { views().filterIsInstance<EditText>().first { it.hint == field }.setText(text) }
 
     private fun views(): List<View> {
         val found = mutableListOf<View>()
