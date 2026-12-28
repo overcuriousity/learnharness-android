@@ -146,7 +146,7 @@ class NavigationTest {
         open(
             """<a id="download" href="/file.zip">x</a>
             <button id="blob" onclick="const a = document.createElement('a'); a.download = 'x.txt';
-            a.href = URL.createObjectURL(new Blob(['x'])); a.click()">x</button>""",
+            a.href = window.URL.createObjectURL(new Blob(['x'])); a.click()">x</button>""",
         )
         for (id in listOf("download", "blob")) {
             app.click(id)

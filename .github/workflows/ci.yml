@@ -74,6 +74,7 @@ jobs:
           script: |
             adb shell dumpsys webviewupdate | grep -m1 "Current WebView package"
             ${{ matrix.screen }}
+            adb shell settings put secure show_ime_with_hard_keyboard 1
             nohup adb logcat > logcat.txt 2>&1 &
             failed=0; ./gradlew connectedDebugAndroidTest ${{ matrix.filter }} || failed=1; { ${{ matrix.after }}; } || failed=1; exit $failed
       - if: always()

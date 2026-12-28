@@ -41,7 +41,7 @@ class AppRobot : AutoCloseable {
     }
 
     fun waitForMainScreen() {
-        waitUntil({ "the main screen is not in front" }) { inFront() is MainActivity }
+        waitUntil({ "the main screen is not in front, but ${inFront()} with ${visibleTexts()}" }) { inFront() is MainActivity }
         activity = inFront() as MainActivity
     }
 

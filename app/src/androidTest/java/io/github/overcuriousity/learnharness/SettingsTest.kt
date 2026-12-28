@@ -55,6 +55,7 @@ class SettingsTest {
         assertTrue(app.isShown(server.address.shown))
         assertTrue(app.isShown("LearnHarness ${BuildConfig.VERSION_NAME}"))
         app.back()
+        app.waitForMainScreen()
         app.waitForPage("Page /")
         assertEquals("nothing changed, so nothing is loaded", 1, server.count("/"))
     }
@@ -93,6 +94,7 @@ class SettingsTest {
             openSettings()
             app.tap(choice)
             app.back()
+            app.waitForMainScreen()
             waitUntil({ "$choice: ${app.js("innerWidth")}" }) { app.js("innerWidth").toInt() - width in -1..0 }
         }
         assertEquals(1, server.count("/"))
@@ -109,6 +111,7 @@ class SettingsTest {
         openSettings()
         app.tap("E-paper look")
         app.back()
+        app.waitForMainScreen()
         waitUntil({ "still ${app.js(white)}" }) { app.js(white) == "" }
         app.restart()
         app.waitForPage("Page /")
