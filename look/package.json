@@ -1,0 +1,7 @@
+{
+  "name": "look-check",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "node look.mjs" },
+  "dependencies": { "playwright": "^1.56.0" }
+}

@@ -1,0 +1,102 @@
+/* The web interface on a black-and-white e-paper screen. The page writes its
+   colours into variables on <html>, hence all the "important". */
+
+:root {
+	color-scheme: light !important;
+	--background: #fff !important;
+	--foreground: #000 !important;
+	--card: #fff !important;
+	--card-foreground: #000 !important;
+	--popover: #fff !important;
+	--popover-foreground: #000 !important;
+	--primary: #000 !important;
+	--primary-foreground: #fff !important;
+	--secondary: #fff !important;
+	--secondary-foreground: #000 !important;
+	--muted: #f2f2f2 !important;
+	--muted-foreground: #333 !important;
+	--accent: #e4e4e4 !important;
+	--accent-foreground: #000 !important;
+	--destructive: #000 !important;
+	--border: #555 !important;
+	--input: #555 !important;
+	--ring: #000 !important;
+	--lh-accent: #000 !important;
+	--lh-line-strong: #000 !important;
+	--lh-ink-strong: #000 !important;
+	--lh-ink-italic: #000 !important;
+	--lh-ink-code: #000 !important;
+	--lh-error: #000 !important;
+	--lh-success: #000 !important;
+	--lh-warning: #000 !important;
+}
+
+html, body { background-color: #fff !important; }
+
+/* ---- Nothing moves, nothing fades. Zero length instead of "none", because
+   the page waits for some animations to end. */
+
+*, *::before, *::after {
+	animation-duration: 0s !important;
+	animation-delay: 0s !important;
+	animation-iteration-count: 1 !important;
+	transition: none !important;
+	scroll-behavior: auto !important;
+	backdrop-filter: none !important;
+	filter: none !important;
+	box-shadow: none !important;
+	text-shadow: none !important;
+}
+
+.braille-frame { animation: none !important; opacity: 0 !important; }
+.braille-frame[data-frame="0"] { opacity: 1 !important; }
+
+/* ---- Half-transparent colours become plain ones. A leading space or the
+   start of the attribute keeps "hover:" and other conditional classes out. */
+
+[class^="text-muted-foreground/"], [class*=" text-muted-foreground/"],
+[class^="text-foreground/"], [class*=" text-foreground/"] { color: #333 !important; }
+
+::placeholder { color: #555 !important; opacity: 1 !important; }
+
+[class^="bg-background/"], [class*=" bg-background/"],
+[class^="bg-card/"], [class*=" bg-card/"],
+[class^="bg-popover/"], [class*=" bg-popover/"],
+[class^="bg-input/"], [class*=" bg-input/"], [class*="dark:bg-input/"] { background-color: #fff !important; }
+
+[class^="bg-accent/"], [class*=" bg-accent/"],
+[class^="bg-muted/"], [class*=" bg-muted/"],
+[class^="bg-destructive/"], [class*=" bg-destructive/"],
+[class^="bg-error/"], [class*=" bg-error/"],
+[class^="bg-success/"], [class*=" bg-success/"],
+[class^="bg-warning/"], [class*=" bg-warning/"] { background-color: #f2f2f2 !important; }
+
+[class^="bg-primary/"], [class*=" bg-primary/"] { background-color: #e4e4e4 !important; }
+
+[class^="border-border/"], [class*=" border-border/"],
+[class^="border-muted-foreground/"], [class*=" border-muted-foreground/"] { border-color: #555 !important; }
+[class^="border-primary/"], [class*=" border-primary/"],
+[class^="border-success/"], [class*=" border-success/"],
+[class^="border-error/"], [class*=" border-error/"],
+[class^="border-destructive/"], [class*=" border-destructive/"] { border-color: #000 !important; }
+
+[class*="bg-gradient-to-"], [class*="bg-linear-"] { background-image: none !important; }
+
+/* ---- Dialogs: no veil over the page, a solid edge instead. */
+
+.fixed.inset-0[class*="bg-background/"], .fixed.inset-0[class*="bg-black/"] { background-color: transparent !important; }
+/* role="dialog" fills the screen; the visible window lies two levels below it. */
+[role="dialog"][data-interaction-layer] > div:first-child > div > * { border: 2px solid #000 !important; }
+
+/* ---- Controls */
+
+svg.lucide { opacity: 1 !important; stroke-width: 2.2 !important; }
+.lh-transcript-action-entry, .lh-transcript-action-rail { opacity: 1 !important; }
+
+/* Not usable now: dashed and dark grey instead of faint. */
+:disabled, [aria-disabled="true"] {
+	opacity: 1 !important;
+	color: #555 !important;
+	background-color: #fff !important;
+	border-style: dashed !important;
+}

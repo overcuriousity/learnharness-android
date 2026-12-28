@@ -6,4 +6,4 @@ local.properties
 *.jks
 *.keystore
 node_modules/
-/look/out/
+look/out/
