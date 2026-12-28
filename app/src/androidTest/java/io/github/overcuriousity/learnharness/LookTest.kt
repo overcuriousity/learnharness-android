@@ -1,11 +1,14 @@
 package io.github.overcuriousity.learnharness
 
 import android.content.pm.ActivityInfo
+import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.overcuriousity.learnharness.AppRobot.Companion.settle
 import io.github.overcuriousity.learnharness.AppRobot.Companion.shell
 import io.github.overcuriousity.learnharness.AppRobot.Companion.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +34,7 @@ class LookTest {
                 <h1 id="text">Page /</h1><p id="p" style="font-size:20px">Some text</p>
                 <script>addEventListener('message', (e) => window.answer = e.data)</script>
                 <iframe id="demo" srcdoc="<html class='dark'><body style='background:rgb(1,2,3)'>demo</body></html>"></iframe>
+                <iframe id="inner" src="/inner"></iframe>
                 <iframe sandbox="allow-scripts" srcdoc="<script>parent.postMessage(typeof lhApp, '*')</script>"></iframe>
                 </body></html>""",
             )
@@ -59,6 +63,14 @@ class LookTest {
         app.turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         waitForWidth(930)
         assertEquals("yes", app.js("window.stillHere"))
+    }
+
+    @Test
+    fun aSmallerWindowGetsANarrowerPageNotSmallerText() {
+        app.launchTrusting(server)
+        waitForWidth(930)
+        app.withWebView { it.layoutParams = FrameLayout.LayoutParams(it.width / 2, FrameLayout.LayoutParams.MATCH_PARENT) }
+        waitForWidth(465)
     }
 
     @Test
@@ -109,5 +121,9 @@ class LookTest {
         app.launchTrusting(server)
         assertEquals("object", app.js("typeof lhApp"))
         waitUntil({ "no answer from the frame" }) { app.js("window.answer ?? ''") == "undefined" }
+        assertEquals("object", app.js("typeof inner.contentWindow.lhApp"))
+        app.js("inner.contentWindow.lhApp.postMessage('{\"type\":\"settings\"}')")
+        settle()
+        assertFalse(app.isShown("Text size"))
     }
 }

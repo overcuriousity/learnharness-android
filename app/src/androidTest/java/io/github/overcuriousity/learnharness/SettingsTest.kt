@@ -26,14 +26,14 @@ class SettingsTest {
     @Before
     fun start() {
         app = AppRobot()
-        server = TestServer {
-            when {
-                refuse(it) -> MockResponse.Builder().code(403).body("{}").build()
-                it.method == "POST" -> MockResponse.Builder().code(404).build()
-                it.target.startsWith("/api/") -> MockResponse.Builder().body("[]").build()
-                else -> TestServer.page("Page ${it.target}", """<button data-testid="settings-entry"><svg width="9"></svg> Settings</button>""")
-            }
-        }
+        server = TestServer(answer = ::answer)
+    }
+
+    private fun answer(request: RecordedRequest) = when {
+        refuse(request) -> MockResponse.Builder().code(403).body("{}").build()
+        request.method == "POST" -> MockResponse.Builder().code(404).build()
+        request.target.startsWith("/api/") -> MockResponse.Builder().body("[]").build()
+        else -> TestServer.page("Page ${request.target}", """<button data-testid="settings-entry"><svg width="9"></svg> Settings</button>""")
     }
 
     @After
@@ -139,6 +139,23 @@ class SettingsTest {
         assertEquals(null, settings.pinnedFingerprint)
         assertEquals("/", settings.lastPath)
         assertEquals(null, CredentialStore(AppRobot.context).load())
+    }
+
+    @Test
+    fun goingBackToAnEarlierServerAsksAgain() {
+        TestServer(answer = ::answer).use { other ->
+            app.launchTrusting(server)
+            for (next in listOf(other, server)) {
+                openSettings()
+                app.type(next.address.shown)
+                app.tap("Save")
+                app.back()
+                app.waitForText("Trust this server?")
+                assertTrue(app.isShown(next.fingerprint))
+                app.tap("Trust this certificate")
+                app.waitForPage("Page /")
+            }
+        }
     }
 
     private fun expectRefused() {

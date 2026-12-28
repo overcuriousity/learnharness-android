@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Named, bash also stops when a part of a pipeline fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
@@ -20,6 +25,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Version and signing key
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,15 +63,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          key=
+          last=()
           if [ -n "$LAST_TAG" ]; then
-            gh release download "$LAST_TAG" --pattern '*.apk' --dir "$RUNNER_TEMP/last"
-            tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-            key=$("$tools/apksigner" verify --print-certs "$RUNNER_TEMP"/last/*.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+            gh release download "$LAST_TAG" --pattern '*.apk' --output "$RUNNER_TEMP/last.apk"
+            last=("$RUNNER_TEMP/last.apk")
           fi
           apk=learnharness-android-$VERSION_NAME.apk
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          scripts/check-apk.sh "$apk" "$VERSION_NAME" "$VERSION_CODE" "$key"
+          scripts/check-apk.sh "$apk" "$VERSION_NAME" "$VERSION_CODE" "${last[@]}"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

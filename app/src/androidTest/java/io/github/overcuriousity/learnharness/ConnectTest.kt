@@ -5,6 +5,7 @@ import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.overcuriousity.learnharness.AppRobot.Companion.settle
 import io.github.overcuriousity.learnharness.AppRobot.Companion.waitUntil
+import java.io.File
 import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -77,6 +78,9 @@ class ConnectTest {
         app.launchTrusting(server)
         app.js("history.pushState({}, '', '/chat/42?x=1')")
         waitUntil({ "last path is ${AppSettings(AppRobot.context).lastPath}" }) { AppSettings(AppRobot.context).lastPath == "/chat/42?x=1" }
+        app.close()
+        // Android may end the app any time from now on, so it has to be on the disk.
+        waitUntil({ "the last page is not stored" }) { "/chat/42?x=1" in File(AppRobot.context.dataDir, "shared_prefs/settings.xml").readText() }
         app.restart()
         app.waitForPage("Page /chat/42?x=1")
         assertFalse(app.isShown("Trust this server?"))

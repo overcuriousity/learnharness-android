@@ -31,7 +31,7 @@ In the repository's settings, under *Secrets and variables → Actions*, add:
 | `LH_KEY_ALIAS` | `learnharness` |
 | `LH_KEY_PASSWORD` | the password again |
 
-Pushing a tag such as `v0.1.0` then tests, builds and publishes the release. Each number has to be higher than the last.
+Pushing a tag such as `v0.1.0` then tests, builds and publishes the release. Each version has to be higher than the last.
 
 ## License
 

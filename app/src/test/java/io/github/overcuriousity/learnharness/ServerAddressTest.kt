@@ -25,6 +25,27 @@ class ServerAddressTest {
         assertEquals("https://learn", origin("learn"))
     }
 
+    /** The web engine names servers in its own spelling, and only an equal one is recognised. */
+    @Test
+    fun writesIpAddressesTheWayTheEngineDoes() {
+        assertEquals("https://[fd00::1]", origin("[fd00:0:0:0:0:0:0:1]"))
+        assertEquals("https://[fd00:0:0:1::a]:8443", origin("[fd00:0000:0:1:0:0:0:000a]:8443"))
+        assertEquals("https://[1::2:0:0:3:4]", origin("[1:0:0:2:0:0:3:4]"))
+        assertEquals("https://[1:0:2:3:4:5:6:7]", origin("[1::2:3:4:5:6:7]"))
+        assertEquals("https://[fd00::]", origin("[fd00::]"))
+        assertEquals("https://[::1]", origin("[::1]"))
+        assertEquals("https://10.0.0.255", origin("10.0.0.255"))
+        assertEquals("https://1.learn.example", origin("1.learn.example"))
+    }
+
+    @Test
+    fun refusesImpossibleIpAddresses() {
+        for (input in listOf(
+            "192.168.1.256", "192.168.1", "192.168.1.2.3", "192.168.001.005", "1234", "0x7f.1", "learn.5", "learn.0x5",
+            "[fe80:1]", "[1:2:3:4:5:6:7:8:9]", "[1::2::3]", "[12345::1]", "[1:2:3:4:5:6:7:8::]", "[:1]", "[::1:]", "[:::]",
+        )) assertEquals(input, "This is not a valid address.", message(input))
+    }
+
     @Test
     fun keepsHostAndPortApart() {
         assertEquals(AddressResult.Ok(ServerAddress("learn.example.org", 443)), parseServerAddress("learn.example.org"))
