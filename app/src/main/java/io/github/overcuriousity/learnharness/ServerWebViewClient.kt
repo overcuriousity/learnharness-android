@@ -14,7 +14,7 @@ import java.net.HttpURLConnection
 import java.security.cert.X509Certificate
 
 /** Applies the app's rules to what the web view reports about the [server]. */
-open class ServerWebViewClient(
+class ServerWebViewClient(
     private val server: ServerAddress,
     private val settings: AppSettings,
     private val credentials: CredentialStore,
@@ -25,6 +25,8 @@ open class ServerWebViewClient(
         fun onPageShown()
 
         fun onPageFailed(reason: String)
+
+        fun onLeave(url: String)
 
         fun onAddressChanged(path: String)
 
@@ -90,6 +92,18 @@ open class ServerWebViewClient(
             waitingForLogin.clear()
             for (each in handlers) if (login != null) each.proceed(login.user, login.password) else each.cancel()
         }
+    }
+
+    /** Only what the page itself becomes is judged; demos inside it load what they want. */
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        if (!request.isForMainFrame) return false
+        val url = request.url.toString()
+        when (linkTarget(server, url)) {
+            LinkTarget.STAY, LinkTarget.SIGN_IN -> return false
+            LinkTarget.BROWSER -> events.onLeave(url)
+            LinkTarget.BLOCK -> Unit
+        }
+        return true
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

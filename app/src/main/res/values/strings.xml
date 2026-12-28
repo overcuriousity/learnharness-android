@@ -33,4 +33,12 @@
 
     <string name="unreachable_title">The server can\'t be reached</string>
     <string name="unreachable_text">LearnHarness at %1$s did not answer.</string>
+
+    <string name="old_engine_title">The web engine on this tablet is too old</string>
+    <string name="old_engine_text">Android System WebView %1$d or newer is needed. Update it, then try again.</string>
+    <string name="old_engine_installed">Installed: %1$s</string>
+
+    <string name="no_downloads">Downloads aren\'t supported in the app yet.</string>
+    <string name="no_app_for_link">No app on this tablet can open this link.</string>
+    <string name="sign_in_failed">The server did not open the sign-in page.</string>
 </resources>

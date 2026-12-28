@@ -1,11 +1,13 @@
 package io.github.overcuriousity.learnharness
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -105,6 +107,24 @@ class AppRobot : AutoCloseable {
         }
     }
 
+    /** A real finger on an element, because pages may open windows and pickers only then. */
+    fun click(id: String) {
+        val (x, y, width) = js(
+            "(() => { const e = document.getElementById('$id'); e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect();" +
+                " return [b.left + Math.min(b.width, 40) / 2, b.top + b.height / 2, innerWidth].join(' ') })()",
+        ).split(' ').map(String::toFloat)
+        val scale = withWebView { it.width } / width
+        touch(x * scale, y * scale)
+    }
+
+    fun waitForToast(text: String, action: () -> Unit) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeAndWaitForEvent(
+            action,
+            { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { line -> line.toString() == text } },
+            10_000,
+        )
+    }
+
     fun pageText() = js("document.getElementById('text')?.textContent ?? ''")
 
     /** The page is there and nothing covers it. */
@@ -135,6 +155,10 @@ class AppRobot : AutoCloseable {
                 Thread.sleep(50)
             }
         }
+
+        fun shell(command: String): String =
+            ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command))
+                .use { it.readBytes().decodeToString() }
 
         /** For things that must not happen: long enough for them to happen. */
         fun settle() = Thread.sleep(1500)

@@ -2,22 +2,31 @@ package io.github.overcuriousity.learnharness
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Point
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.VisibleForTesting
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
 import java.security.cert.X509Certificate
 
 /** The server's web interface over the whole screen, and the app's own pages on top when they are needed. */
-class MainActivity : Activity(), ServerWebViewClient.Events {
+class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.Events {
     private lateinit var settings: AppSettings
     private lateinit var screen: MessageScreen
 
@@ -30,6 +39,8 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
 
     /** The page couldn't be loaded; what the web view shows now is its own error page. */
     private var failed = false
+    private var startOfHistory = false
+    private var chrome: ServerChromeClient? = null
     private val showConnecting = Runnable {
         settings.server?.let { screen.showConnecting(it, openSettings) }
     }
@@ -47,7 +58,8 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
         setContentView(root)
         fillTheScreen(root)
         setUpWebView()
-        if (settings.server == null) askForAddress("") else connect()
+        handleBack()
+        connect()
     }
 
     override fun onDestroy() {
@@ -77,8 +89,62 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = false
+            setGeolocationEnabled(false)
+            setSupportMultipleWindows(true)
+            // The page script says how wide the page is; it is then shown as large as it fits.
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            setSupportZoom(false)
+            // Text size has its own setting in the app; Android's would break the page's layout.
+            textZoom = 100
+        }
+        web.setDownloadListener { _, _, _, _, _ -> say(R.string.no_downloads) }
+        web.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) onWidthChanged()
         }
     }
+
+    // ---- The script in the page
+
+    private val pageJs by lazy { assets.open("page.js").use { it.readBytes().decodeToString() } }
+    private val pageCss by lazy { assets.open("eink.css").use { it.readBytes().decodeToString() } }
+    private var pageScript: ScriptHandler? = null
+
+    private fun pageWidth(): Int {
+        val display = displaySize()
+        return layoutWidth(if (web.width > 0) web.width else display.x, minOf(display.x, display.y), settings.textPercent)
+    }
+
+    /** The whole display, also when the app has only a part of it. */
+    private fun displaySize(): Point {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return windowManager.maximumWindowMetrics.bounds.let { Point(it.width(), it.height()) }
+        }
+        @Suppress("DEPRECATION")
+        return Point().also(windowManager.defaultDisplay::getRealSize)
+    }
+
+    /** Only the server's pages get the script and can answer the app. */
+    @SuppressLint("RequiresFeature") // connect() has checked the engine's version.
+    private fun installPageScript(server: ServerAddress) {
+        pageScript?.remove()
+        pageScript = WebViewCompat.addDocumentStartJavaScript(
+            web, buildPageScript(pageJs, pageCss, pageWidth(), settings.ePaperLook), setOf(server.origin),
+        )
+    }
+
+    @SuppressLint("RequiresFeature")
+    private fun listenToPage(server: ServerAddress) {
+        WebViewCompat.removeWebMessageListener(web, PAGE_CHANNEL)
+        WebViewCompat.addWebMessageListener(web, PAGE_CHANNEL, setOf(server.origin)) { _, _, _, _, _ -> }
+    }
+
+    private fun onWidthChanged() {
+        installPageScript(settings.server ?: return)
+        web.evaluateJavascript("window.__lhApp && __lhApp.setWidth(${pageWidth()})", null)
+    }
+
+    // ---- Which screen shows
 
     private fun askForAddress(current: String) {
         web.removeCallbacks(showConnecting)
@@ -90,12 +156,20 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
     }
 
     private fun connect() {
+        web.removeCallbacks(showConnecting)
+        val engine = WebViewCompat.getCurrentWebViewPackage(this)?.versionName
+        if (!isEngineNewEnough(engine)) return screen.showOldEngine(engine, tryAgain, openSettings)
         val server = settings.server ?: return askForAddress("")
         failed = false
+        startOfHistory = true
         screen.hide()
         web.isInvisible = true
-        web.webViewClient = ServerWebViewClient(server, settings, CredentialStore(this), this)
-        web.removeCallbacks(showConnecting)
+        val client = ServerWebViewClient(server, settings, CredentialStore(this), this)
+        web.webViewClient = client
+        chrome = ServerChromeClient(server, client, this)
+        web.webChromeClient = chrome
+        installPageScript(server)
+        listenToPage(server)
         web.postDelayed(showConnecting, CONNECTING_DELAY_MS)
         web.loadUrl(server.origin + settings.lastPath)
     }
@@ -104,6 +178,9 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
         if (failed) return
         web.removeCallbacks(showConnecting)
         web.isVisible = true
+        // Back must not lead to the page of an earlier attempt or server.
+        if (startOfHistory) web.clearHistory()
+        startOfHistory = false
         screen.hide()
     }
 
@@ -155,10 +232,55 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
         if (!web.isVisible) web.postDelayed(showConnecting, CONNECTING_DELAY_MS)
     }
 
+    // ---- Out of the page
+
+    override fun onLeave(url: String) = openInBrowser(url)
+
+    override fun openInApp(url: String) = web.loadUrl(url)
+
+    override fun openInBrowser(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            say(R.string.no_app_for_link)
+        }
+    }
+
+    override fun onSignInFailed() = say(R.string.sign_in_failed)
+
+    @Suppress("DEPRECATION") // The replacement would need another library.
+    override fun pickFiles(intent: Intent) = startActivityForResult(intent, PICK_FILES)
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PICK_FILES) chrome?.onFilesPicked(if (resultCode == RESULT_OK) data else null)
+    }
+
+    private fun handleBack() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @SuppressLint("GestureBackNavigation") // Only called where handleBack() does nothing.
+    override fun onBackPressed() = goBack()
+
+    private fun goBack() {
+        if (!isCovered && web.canGoBack()) web.goBack() else finish()
+    }
+
+    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
     override fun onPageProcessGone() = recreate()
 
     private companion object {
         /** Quick connections shouldn't cost an extra redraw of the screen. */
         const val CONNECTING_DELAY_MS = 1000L
+
+        const val PICK_FILES = 1
+
+        /** The object through which the page script talks to the app. */
+        const val PAGE_CHANNEL = "lhApp"
     }
 }

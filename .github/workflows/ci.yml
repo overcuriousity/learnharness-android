@@ -47,7 +47,7 @@ jobs:
             filter: -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.overcuriousity.learnharness.OldEngine
           - api: 29
             screen: "true"
-            filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest
+            filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest,io.github.overcuriousity.learnharness.OldEngineTest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

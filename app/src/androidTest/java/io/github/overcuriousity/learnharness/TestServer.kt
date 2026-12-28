@@ -7,8 +7,10 @@ import mockwebserver3.RecordedRequest
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import javax.net.ServerSocketFactory
 
 /** An HTTPS server on this device whose certificate nobody trusts yet. */
 class TestServer(port: Int = 0, answer: (RecordedRequest) -> MockResponse? = { null }) : AutoCloseable {
@@ -24,6 +26,15 @@ class TestServer(port: Int = 0, answer: (RecordedRequest) -> MockResponse? = { n
 
     init {
         server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+        // Another server must be able to take over the address of one that was just closed.
+        server.serverSocketFactory = object : ServerSocketFactory() {
+            override fun createServerSocket() = object : ServerSocket() {
+                override fun setReuseAddress(on: Boolean) = super.setReuseAddress(true)
+            }
+            override fun createServerSocket(port: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int) = throw UnsupportedOperationException()
+            override fun createServerSocket(port: Int, backlog: Int, address: InetAddress) = throw UnsupportedOperationException()
+        }
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.target == "/favicon.ico") return MockResponse.Builder().code(404).build()

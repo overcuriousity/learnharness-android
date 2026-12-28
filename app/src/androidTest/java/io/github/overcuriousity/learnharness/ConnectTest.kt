@@ -173,10 +173,10 @@ class ConnectTest {
     fun theKeyboardDoesNotCoverThePage() {
         val server = server { if (it.target == "/") TestServer.page("Page /", """<input id="field" style="position:fixed;bottom:0">""") else null }
         app.launchTrusting(server)
-        val before = app.withWebView { it.height - it.paddingBottom }
-        app.withWebView { it.requestFocus() }
-        val y = app.withWebView { it.height - 20f }
-        app.touch(60f, y)
+        // Emulators have a keyboard of their own and hide the one on the screen otherwise.
+        AppRobot.shell("settings put secure show_ime_with_hard_keyboard 1")
+        val before = app.withWebView { it.height }
+        app.click("field")
         waitUntil({ "page height stayed $before" }) { app.withWebView { it.height } < before - 100 }
     }
 }
