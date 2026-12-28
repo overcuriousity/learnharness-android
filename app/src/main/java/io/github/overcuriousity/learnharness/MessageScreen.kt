@@ -21,6 +21,8 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
     private val text: TextView
     private val details: TextView
     private val input: EditText
+    private val user: EditText
+    private val password: EditText
     private val primary: Button
     private val secondary: Button
 
@@ -30,6 +32,8 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
         text = findViewById(R.id.text)
         details = findViewById(R.id.details)
         input = findViewById(R.id.input)
+        user = findViewById(R.id.user)
+        password = findViewById(R.id.password)
         primary = findViewById(R.id.primary)
         secondary = findViewById(R.id.secondary)
         setBackgroundColor(context.getColor(R.color.white))
@@ -42,7 +46,8 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
         this.title.text = title
         this.text.setOrHide(text)
         this.details.setOrHide(details)
-        input.isGone = true
+        for (field in listOf(input, user, password)) field.isGone = true
+        password.text = null
         this.primary.setAction(primary)
         this.secondary.setAction(secondary)
         isVisible = true
@@ -93,6 +98,22 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
 
     fun showCertificateRefused(tryAgain: Action, settings: Action) =
         show(string(R.string.changed_title), string(R.string.changed_refused), null, tryAgain, settings)
+
+    fun showLogin(rejected: Login?, onLogin: (Login) -> Unit, cancel: () -> Unit) {
+        val submit = { onLogin(Login(user.text.toString(), password.text.toString())) }
+        show(
+            string(R.string.login_title), string(if (rejected == null) R.string.login_text else R.string.login_rejected), null,
+            Action(R.string.login_button, submit), Action(R.string.cancel, cancel),
+        )
+        user.isVisible = true
+        password.isVisible = true
+        user.setText(rejected?.user.orEmpty())
+        password.setOnEditorActionListener { _, _, _ -> submit(); true }
+        (if (rejected == null) user else password).requestFocus()
+    }
+
+    fun showLoginMissing(tryAgain: Action, settings: Action) =
+        show(string(R.string.login_missing_title), string(R.string.login_missing_text), null, tryAgain, settings)
 
     fun showUnreachable(server: ServerAddress, reason: String, tryAgain: Action, settings: Action) =
         show(string(R.string.unreachable_title), string(R.string.unreachable_text, server.shown), reason, tryAgain, settings)

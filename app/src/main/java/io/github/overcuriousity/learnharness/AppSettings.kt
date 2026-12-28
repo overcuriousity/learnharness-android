@@ -6,13 +6,15 @@ import androidx.core.content.edit
 
 /** What the app remembers, except the login. */
 class AppSettings(context: Context) {
+    private val credentials = CredentialStore(context)
     private val store: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** Another server starts from nothing: certificate and last page belong to the old one. */
+    /** Another server starts from nothing: certificate, login and last page belong to the old one. */
     var server: ServerAddress?
         get() = store.getString("host", null)?.let { ServerAddress(it, store.getInt("port", 443)) }
         set(value) {
             if (value == server) return
+            credentials.delete()
             store.edit {
                 remove("certificate")
                 remove("lastPath")

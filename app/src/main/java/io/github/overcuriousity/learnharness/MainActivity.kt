@@ -94,7 +94,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
         failed = false
         screen.hide()
         web.isInvisible = true
-        web.webViewClient = ServerWebViewClient(server, settings, this)
+        web.webViewClient = ServerWebViewClient(server, settings, CredentialStore(this), this)
         web.removeCallbacks(showConnecting)
         web.postDelayed(showConnecting, CONNECTING_DELAY_MS)
         web.loadUrl(server.origin + settings.lastPath)
@@ -128,8 +128,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
         val server = settings.server ?: return answer(false)
         web.removeCallbacks(showConnecting)
         screen.showCertificate(server, certificate, old, trust = {
-            screen.hide()
-            web.postDelayed(showConnecting, CONNECTING_DELAY_MS)
+            continueConnecting()
             answer(true)
         }, cancel = {
             fail {
@@ -137,6 +136,23 @@ class MainActivity : Activity(), ServerWebViewClient.Events {
             }
             answer(false)
         })
+    }
+
+    override fun onLoginNeeded(rejected: Login?, answer: (Login?) -> Unit) {
+        web.removeCallbacks(showConnecting)
+        screen.showLogin(rejected, onLogin = {
+            continueConnecting()
+            answer(it)
+        }, cancel = {
+            fail { screen.showLoginMissing(tryAgain, openSettings) }
+            answer(null)
+        })
+    }
+
+    /** After a question: back to the page if there is one, else wait for it. */
+    private fun continueConnecting() {
+        screen.hide()
+        if (!web.isVisible) web.postDelayed(showConnecting, CONNECTING_DELAY_MS)
     }
 
     override fun onPageProcessGone() = recreate()

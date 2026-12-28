@@ -41,4 +41,7 @@ internal fun originOf(url: String): Pair<String, Int>? {
     val (scheme, authority) = WEB_URL.matchEntire(url)?.destructured ?: return null
     return if (scheme.equals("https", ignoreCase = true)) hostAndPort(authority, 443) else null
 }
-internal fun mayLogIn(server: ServerAddress, host: String) = false
+
+/** Whether [host], as the web view names it when a login is asked for, is the server. It leaves out the port. */
+internal fun mayLogIn(server: ServerAddress, host: String) =
+    host.removeSurrounding("[", "]").equals(server.host.removeSurrounding("[", "]"), ignoreCase = true)

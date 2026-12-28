@@ -22,6 +22,15 @@
     <string name="changed_button">Trust new certificate</string>
     <string name="changed_refused">The new certificate was not trusted, so nothing was loaded.</string>
 
+    <string name="login_title">Log in to your server</string>
+    <string name="login_text">The server asks for a user name and password. They are stored encrypted on this tablet.</string>
+    <string name="login_rejected">This login was not accepted. Try again.</string>
+    <string name="login_user">User name</string>
+    <string name="login_password">Password</string>
+    <string name="login_button">Log in</string>
+    <string name="login_missing_title">The server needs a login</string>
+    <string name="login_missing_text">Without it, nothing can be loaded.</string>
+
     <string name="unreachable_title">The server can\'t be reached</string>
     <string name="unreachable_text">LearnHarness at %1$s did not answer.</string>
 </resources>

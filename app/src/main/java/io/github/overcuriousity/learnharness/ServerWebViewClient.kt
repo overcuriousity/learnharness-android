@@ -2,6 +2,7 @@ package io.github.overcuriousity.learnharness
 
 import android.annotation.SuppressLint
 import android.net.http.SslError
+import android.webkit.HttpAuthHandler
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
@@ -16,6 +17,7 @@ import java.security.cert.X509Certificate
 open class ServerWebViewClient(
     private val server: ServerAddress,
     private val settings: AppSettings,
+    private val credentials: CredentialStore,
     private val events: Events,
 ) : WebViewClient() {
     interface Events {
@@ -28,6 +30,9 @@ open class ServerWebViewClient(
 
         /** Ask the user; [answer] must be called exactly once. */
         fun onUnknownCertificate(certificate: X509Certificate, old: String?, answer: (Boolean) -> Unit)
+
+        /** Ask the user; [rejected] is what the server just refused. [answer] must be called exactly once. */
+        fun onLoginNeeded(rejected: Login?, answer: (Login?) -> Unit)
 
         /** The page's process is gone; the web view can't be used any more. */
         fun onPageProcessGone()
@@ -64,6 +69,26 @@ open class ServerWebViewClient(
             val handlers = waiting.toList()
             waiting.clear()
             for (each in handlers) if (trusted) each.proceed() else each.cancel()
+        }
+    }
+
+    private val waitingForLogin = mutableListOf<HttpAuthHandler>()
+
+    override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
+        if (!mayLogIn(server, host)) return handler.cancel()
+        if (waitingForLogin.isNotEmpty()) {
+            waitingForLogin += handler
+            return
+        }
+        val stored = credentials.load()
+        if (stored != null && handler.useHttpAuthUsernamePassword()) return handler.proceed(stored.user, stored.password)
+        credentials.delete()
+        waitingForLogin += handler
+        events.onLoginNeeded(rejected = stored) { login ->
+            if (login != null) credentials.save(login)
+            val handlers = waitingForLogin.toList()
+            waitingForLogin.clear()
+            for (each in handlers) if (login != null) each.proceed(login.user, login.password) else each.cancel()
         }
     }
 
