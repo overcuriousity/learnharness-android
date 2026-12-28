@@ -10,13 +10,26 @@ android {
         applicationId = "io.github.overcuriousity.learnharness"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.0"
+        // Releases get both from their tag, see scripts/version.sh.
+        versionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("0.0.0").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Without the key a release build stays unsigned, and the release workflow refuses it.
+    val keyStore = providers.environmentVariable("LH_KEYSTORE_FILE").orNull
+    if (keyStore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keyStore)
+            storePassword = providers.environmentVariable("LH_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("LH_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("LH_KEY_PASSWORD").get()
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             // The icon's menu has to name the package, and that differs between the two.
             resValue("string", "app_id", "io.github.overcuriousity.learnharness")
         }

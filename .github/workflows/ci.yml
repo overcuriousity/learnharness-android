@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A release calls this workflow too and must run to its end.
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
   build:
@@ -25,6 +26,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - run: scripts/version-test.sh
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
       - if: failure()
         uses: actions/upload-artifact@v7
@@ -45,7 +47,7 @@ jobs:
           - api: 35
             screen: adb shell wm size 1404x1872 && adb shell wm density 227
             filter: -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.overcuriousity.learnharness.OldEngine
-            after: ./gradlew installDebug && scripts/restart-test.sh
+            after: ./gradlew installDebug && scripts/restart-test.sh && scripts/update-test.sh
           - api: 29
             screen: "true"
             filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest,io.github.overcuriousity.learnharness.OldEngineTest

@@ -1,0 +1,73 @@
+name: Release
+
+# A tag such as v1.2.3 becomes a release with one APK, which Obtainium installs.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version and signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LH_KEYSTORE_BASE64: ${{ secrets.LH_KEYSTORE_BASE64 }}
+          LH_KEYSTORE_PASSWORD: ${{ secrets.LH_KEYSTORE_PASSWORD }}
+          LH_KEY_ALIAS: ${{ secrets.LH_KEY_ALIAS }}
+          LH_KEY_PASSWORD: ${{ secrets.LH_KEY_PASSWORD }}
+        run: |
+          for name in LH_KEYSTORE_BASE64 LH_KEYSTORE_PASSWORD LH_KEY_ALIAS LH_KEY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing; see README.md."; exit 1; }
+          done
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name][]' | sort -V | tail -1)
+          code=0
+          if [ -n "$last" ]; then code=$(scripts/version.sh "$last" | cut -d ' ' -f 2); fi
+          version=$(scripts/version.sh "$GITHUB_REF_NAME" "$code")
+          echo "VERSION_NAME=${version% *}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${version#* }" >> "$GITHUB_ENV"
+          echo "LAST_TAG=$last" >> "$GITHUB_ENV"
+          echo "LH_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          base64 -d <<< "$LH_KEYSTORE_BASE64" > "$RUNNER_TEMP/release.keystore"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      # The configuration cache would write the passwords to disk.
+      - name: Build
+        env:
+          LH_KEYSTORE_PASSWORD: ${{ secrets.LH_KEYSTORE_PASSWORD }}
+          LH_KEY_ALIAS: ${{ secrets.LH_KEY_ALIAS }}
+          LH_KEY_PASSWORD: ${{ secrets.LH_KEY_PASSWORD }}
+        run: ./gradlew --no-configuration-cache assembleRelease "-PappVersionName=$VERSION_NAME" "-PappVersionCode=$VERSION_CODE"
+      - name: Check the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=
+          if [ -n "$LAST_TAG" ]; then
+            gh release download "$LAST_TAG" --pattern '*.apk' --dir "$RUNNER_TEMP/last"
+            tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            key=$("$tools/apksigner" verify --print-certs "$RUNNER_TEMP"/last/*.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          fi
+          apk=learnharness-android-$VERSION_NAME.apk
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          scripts/check-apk.sh "$apk" "$VERSION_NAME" "$VERSION_CODE" "$key"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "learnharness-android-$VERSION_NAME.apk" --verify-tag --title "$VERSION_NAME" --generate-notes
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
