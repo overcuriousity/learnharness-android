@@ -23,6 +23,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
+import org.json.JSONObject
 import java.security.cert.X509Certificate
 
 /** The server's web interface over the whole screen, and the app's own pages on top when they are needed. */
@@ -45,7 +46,14 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         settings.server?.let { screen.showConnecting(it, openSettings) }
     }
     private val tryAgain = MessageScreen.Action(R.string.try_again) { connect() }
-    private val openSettings = MessageScreen.Action(R.string.app_settings) { askForAddress(settings.server?.shown.orEmpty()) }
+    private val openSettings = MessageScreen.Action(R.string.app_settings) {
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    /** The settings that the page on the screen was loaded with. */
+    private data class Loaded(val server: ServerAddress?, val certificate: String?, val look: Boolean)
+    private var loaded: Loaded? = null
+    private var shownTextPercent = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,8 +67,15 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         fillTheScreen(root)
         setUpWebView()
         handleBack()
-        connect()
     }
+
+    /** Back from the app's settings: apply what has changed, and load nothing if nothing has. */
+    override fun onStart() {
+        super.onStart()
+        if (loaded != current()) connect() else if (shownTextPercent != settings.textPercent) onWidthChanged()
+    }
+
+    private fun current() = Loaded(settings.server, settings.pinnedFingerprint, settings.ePaperLook)
 
     override fun onDestroy() {
         web.removeCallbacks(showConnecting)
@@ -111,6 +126,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     private var pageScript: ScriptHandler? = null
 
     private fun pageWidth(): Int {
+        shownTextPercent = settings.textPercent
         val display = displaySize()
         return layoutWidth(if (web.width > 0) web.width else display.x, minOf(display.x, display.y), settings.textPercent)
     }
@@ -136,7 +152,16 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     @SuppressLint("RequiresFeature")
     private fun listenToPage(server: ServerAddress) {
         WebViewCompat.removeWebMessageListener(web, PAGE_CHANNEL)
-        WebViewCompat.addWebMessageListener(web, PAGE_CHANNEL, setOf(server.origin)) { _, _, _, _, _ -> }
+        WebViewCompat.addWebMessageListener(web, PAGE_CHANNEL, setOf(server.origin)) { _, message, _, isMainFrame, _ ->
+            if (isMainFrame) onPageMessage(server, message.data.orEmpty())
+        }
+    }
+
+    private fun onPageMessage(server: ServerAddress, message: String) {
+        when (runCatching { JSONObject(message).getString("type") }.getOrNull()) {
+            "settings" -> openSettings.run()
+            "refused" -> if (!failed) fail { screen.showRefused(server, tryAgain, openSettings) }
+        }
     }
 
     private fun onWidthChanged() {
@@ -157,6 +182,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
 
     private fun connect() {
         web.removeCallbacks(showConnecting)
+        loaded = current()
         val engine = WebViewCompat.getCurrentWebViewPackage(this)?.versionName
         if (!isEngineNewEnough(engine)) return screen.showOldEngine(engine, tryAgain, openSettings)
         val server = settings.server ?: return askForAddress("")
@@ -207,6 +233,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         screen.showCertificate(server, certificate, old, trust = {
             continueConnecting()
             answer(true)
+            loaded = current()
         }, cancel = {
             fail {
                 if (old == null) askForAddress(server.shown) else screen.showCertificateRefused(tryAgain, openSettings)

@@ -16,8 +16,13 @@ android {
     }
 
     buildTypes {
+        release {
+            // The icon's menu has to name the package, and that differs between the two.
+            resValue("string", "app_id", "io.github.overcuriousity.learnharness")
+        }
         debug {
             applicationIdSuffix = ".debug"
+            resValue("string", "app_id", "io.github.overcuriousity.learnharness.debug")
         }
     }
 
@@ -28,6 +33,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
 
     lint {

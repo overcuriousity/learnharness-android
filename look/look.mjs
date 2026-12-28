@@ -52,11 +52,12 @@ saveChat("chat_look_answered", "Questions answered", (copy) => {
 
 const port = 3000 + Math.floor(Math.random() * 5000);
 const origin = `http://127.0.0.1:${port}`;
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
+const serve = (port, publicOrigin) => spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
 	cwd: learnHarness,
 	stdio: "ignore",
-	env: { ...process.env, NODE_ENV: "production", LH_DATA_DIR: data, LH_AUTH_FILE: `${run}/auth.json`, LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" },
+	env: { ...process.env, NODE_ENV: "production", LH_DATA_DIR: data, LH_AUTH_FILE: `${run}/auth.json`, LH_PUBLIC_ORIGIN: publicOrigin, LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" },
 });
+const servers = [serve(port, origin), serve(port + 1, "https://another.example")];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- What runs in the page
@@ -150,7 +151,8 @@ function inspect() {
 
 const browser = await (async () => {
 	for (let i = 0; i < 60; i++) {
-		if (await fetch(`${origin}/api/chats`).then((r) => r.ok, () => false)) break;
+		const up = (await Promise.all([port, port + 1].map((p) => fetch(`http://127.0.0.1:${p}/api/chats`).then((r) => r.ok, () => false)))).every(Boolean);
+		if (up) break;
 		await wait(250);
 	}
 	return chromium.launch();
@@ -159,7 +161,7 @@ const browser = await (async () => {
 const PORTRAIT = { width: 702, height: 936, layout: 930, layoutHeight: 1240 };
 const LANDSCAPE = { width: 936, height: 702, layout: 1240, layoutHeight: 930 };
 
-async function open(name, url, { screen = PORTRAIT, look = true, before } = {}) {
+async function open(name, url, { screen = PORTRAIT, look = true, before, from = origin } = {}) {
 	const context = await browser.newContext({
 		viewport: { width: screen.width, height: screen.height },
 		screen: { width: screen.width, height: screen.height },
@@ -173,7 +175,7 @@ async function open(name, url, { screen = PORTRAIT, look = true, before } = {}) 
 	await page.addInitScript(record);
 	if (before) await page.addInitScript(before);
 	await page.addInitScript(pageScript(screen.layout, look));
-	await page.goto(origin + url);
+	await page.goto(from + url);
 	// React has taken the page over once the app's own entry is there, and the sidebar opens then.
 	if (!before) {
 		const docked = () => { const box = document.querySelector("[data-lh-app]")?.getBoundingClientRect(); return !!box && box.width > 0 && box.left >= 0 && !!document.elementFromPoint(box.left + 5, box.top + 5)?.closest("[data-lh-app]"); };
@@ -215,6 +217,7 @@ const checks = {
 		expect((await own.count()) === 1 && (await own.isVisible()), "chat: no App settings entry");
 		await own.click();
 		const messages = await page.evaluate(() => window.__look.messages);
+		expect(!messages.includes('{"type":"refused"}'), "chat: the right address counts as refused");
 		expect(messages.includes('{"type":"settings"}'), `chat: App settings sent ${messages}`);
 		expect((await page.getByRole("dialog").count()) === 0, "chat: App settings opened the page's own settings");
 
@@ -291,6 +294,10 @@ const checks = {
 		expect(app === web, `look-off: ${app} instead of ${web}`);
 		expect((await page.getByRole("button", { name: "App settings", exact: true }).count()) === 1, "look-off: no App settings entry");
 	},
+	async wrongAddress() {
+		const page = await open("wrong-address", "/", { from: `http://127.0.0.1:${port + 1}` });
+		expect((await page.evaluate(() => window.__look.messages)).includes('{"type":"refused"}'), "wrong-address: not noticed");
+	},
 	/** An update of LearnHarness may drop or rename the entry the app hangs its own on. */
 	async noSettingsEntry() {
 		const page = await open("no-entry", `/chat/${CHAT}`, {
@@ -303,7 +310,7 @@ const checks = {
 const wanted = process.argv.slice(3);
 await Promise.all(Object.entries(checks).filter(([name]) => !wanted.length || wanted.includes(name)).map(([name, check]) => check().catch((error) => expect(false, `${name}: ${error.message.slice(0, 400)}`))));
 await browser.close();
-server.kill();
+for (const server of servers) server.kill();
 fs.rmSync(run, { recursive: true, force: true });
 console.log(problems.length ? `${problems.length} problems` : "The look is right.");
 process.exit(problems.length ? 1 : 0);

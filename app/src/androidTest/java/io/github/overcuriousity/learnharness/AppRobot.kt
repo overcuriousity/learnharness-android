@@ -1,5 +1,6 @@
 package io.github.overcuriousity.learnharness
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -15,6 +16,8 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -73,8 +76,15 @@ class AppRobot : AutoCloseable {
             found += view
             if (view is ViewGroup && view !is WebView) (0 until view.childCount).forEach { walk(view.getChildAt(it)) }
         }
-        onMain { scenario.onActivity { walk(it.window.decorView) } }
+        onMain {
+            // The app's settings are an activity of their own, so ask for the one in front.
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.let { walk(it.window.decorView) }
+        }
         return found
+    }
+
+    fun back() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
     }
 
     // The web page

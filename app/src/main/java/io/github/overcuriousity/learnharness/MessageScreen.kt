@@ -115,6 +115,9 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
     fun showLoginMissing(tryAgain: Action, settings: Action) =
         show(string(R.string.login_missing_title), string(R.string.login_missing_text), null, tryAgain, settings)
 
+    fun showRefused(server: ServerAddress, tryAgain: Action, settings: Action) =
+        show(string(R.string.refused_title), string(R.string.refused_text, server.origin), null, tryAgain, settings)
+
     fun showOldEngine(installed: String?, tryAgain: Action, settings: Action) = show(
         string(R.string.old_engine_title), string(R.string.old_engine_text, NEEDED_ENGINE),
         string(R.string.old_engine_installed, installed ?: "–"), tryAgain, settings,

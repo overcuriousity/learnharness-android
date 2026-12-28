@@ -1,6 +1,5 @@
 package io.github.overcuriousity.learnharness
 
-import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
@@ -9,7 +8,6 @@ import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.overcuriousity.learnharness.AppRobot.Companion.settle
 import io.github.overcuriousity.learnharness.AppRobot.Companion.waitUntil
 import mockwebserver3.MockResponse
@@ -65,10 +63,6 @@ class NavigationTest {
         assertEquals("Page /", app.pageText())
     }
 
-    private fun back() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-    }
-
     @Test
     fun otherSitesOpenInTheBrowser() {
         open("""<a id="link" href="https://other.example/a?b=c">x</a>""")
@@ -89,9 +83,9 @@ class NavigationTest {
         app.click("link")
         app.waitForPage("Page /second")
         assertEquals(1, server.count("/second"))
-        back()
+        app.back()
         app.waitForPage("Page /")
-        back()
+        app.back()
         waitUntil({ "still ${app.scenario.state}" }) { app.scenario.state == Lifecycle.State.DESTROYED }
         assertEquals(emptyList<Intent>(), sent())
     }

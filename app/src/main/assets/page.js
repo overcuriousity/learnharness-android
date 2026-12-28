@@ -67,6 +67,16 @@
 		target.after(entry);
 	};
 
+	// ---- The server refuses some or all requests if it doesn't expect this address. The page
+	// itself loads all the same, so ask. The second address doesn't exist and changes nothing.
+
+	const refused = async (address, options) => (await fetch(address, { cache: "no-store", ...options })).status === 403;
+	const checkAddress = async () => {
+		if ((await refused("/api/chats")) || (await refused("/api/app-address-check", { method: "POST" })))
+			window.lhApp?.postMessage(JSON.stringify({ type: "refused" }));
+	};
+	addEventListener("load", () => checkAddress().catch(() => {}), { once: true });
+
 	if (!css) return;
 
 	// ---- What styling can't reach: scripted movement, and text painted on a canvas.

@@ -34,6 +34,20 @@
     <string name="unreachable_title">The server can\'t be reached</string>
     <string name="unreachable_text">LearnHarness at %1$s did not answer.</string>
 
+    <string name="refused_title">The server refuses this address</string>
+    <string name="refused_text">Set LH_PUBLIC_ORIGIN on the server to exactly %1$s and restart it.</string>
+
+    <string name="address_note">Another address also forgets the certificate, the login and the page last open.</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved.</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_percent">%1$d %%</string>
+    <string name="e_paper_look">E-paper look</string>
+    <string name="forget_login">Forget login</string>
+    <string name="forget_certificate">Forget certificate</string>
+    <string name="version">LearnHarness %1$s</string>
+
     <string name="old_engine_title">The web engine on this tablet is too old</string>
     <string name="old_engine_text">Android System WebView %1$d or newer is needed. Update it, then try again.</string>
     <string name="old_engine_installed">Installed: %1$s</string>

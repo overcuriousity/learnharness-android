@@ -45,9 +45,11 @@ jobs:
           - api: 35
             screen: adb shell wm size 1404x1872 && adb shell wm density 227
             filter: -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.overcuriousity.learnharness.OldEngine
+            after: ./gradlew installDebug && scripts/restart-test.sh
           - api: 29
             screen: "true"
             filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest,io.github.overcuriousity.learnharness.OldEngineTest
+            after: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -71,6 +73,7 @@ jobs:
             adb shell dumpsys webviewupdate | grep -m1 "Current WebView package"
             ${{ matrix.screen }}
             ./gradlew connectedDebugAndroidTest ${{ matrix.filter }}
+            ${{ matrix.after }}
       - if: always()
         run: python3 scripts/failed-tests.py
       - if: failure()
