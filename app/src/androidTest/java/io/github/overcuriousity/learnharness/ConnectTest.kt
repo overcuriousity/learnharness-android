@@ -176,6 +176,7 @@ class ConnectTest {
         // Emulators have a keyboard of their own and hide the one on the screen otherwise.
         AppRobot.shell("settings put secure show_ime_with_hard_keyboard 1")
         val before = app.withWebView { it.height }
+        app.waitForFocus()
         app.click("field")
         waitUntil({
             "page height stayed $before; in focus: ${app.js("document.activeElement.id")}; " +

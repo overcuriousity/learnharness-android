@@ -102,7 +102,11 @@ class AppRobot : AutoCloseable {
         return found
     }
 
+    /** Android drops keys, and shows no keyboard, before a new screen has the focus. */
+    fun waitForFocus() = waitUntil({ "${inFront()} has no focus" }) { onMain { inFront()?.hasWindowFocus() == true } }
+
     fun back() {
+        waitForFocus()
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
     }
 

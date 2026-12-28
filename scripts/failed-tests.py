@@ -8,7 +8,8 @@ try:
     log = open("logcat.txt", errors="replace").read().splitlines()
 except FileNotFoundError:
     log = []
-telling = re.compile(r"learnharness|chromium|ActivityTaskManager|ImeTracker|InputMethod|InputDispatcher|AndroidRuntime")
+telling = re.compile(r"learnharness|chromium|ActivityTaskManager|ImeTracker|InputDispatcher|AndroidRuntime")
+noise = re.compile(r"InputMethodService|WindowManager|TestRunner: \s")
 
 
 def device_log(test):
@@ -17,7 +18,7 @@ def device_log(test):
     for line in log:
         if "TestRunner: started: " + test + "(" in line:
             running = True
-        if running and telling.search(line):
+        if running and telling.search(line) and not noise.search(line):
             yield line[:260]
         if "TestRunner: finished: " + test + "(" in line:
             running = False
@@ -30,5 +31,5 @@ for path in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursiv
         print(f"{'FAIL' if failure is not None else 'ok  '} {name} ({float(case.get('time')):.1f} s)")
         if failure is not None:
             print("     " + "\n     ".join((failure.text or "").splitlines()[:12]))
-            for line in list(device_log(case.get("name")))[-60:]:
+            for line in list(device_log(case.get("name")))[-40:]:
                 print("     | " + line)

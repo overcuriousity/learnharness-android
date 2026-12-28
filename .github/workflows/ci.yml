@@ -47,7 +47,7 @@ jobs:
           - api: 35
             screen: adb shell wm size 1404x1872 && adb shell wm density 227
             filter: -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.overcuriousity.learnharness.OldEngine
-            after: ./gradlew installDebug && scripts/restart-test.sh && scripts/update-test.sh
+            after: { ./gradlew installDebug && scripts/restart-test.sh; first=$?; scripts/update-test.sh && [ $first = 0 ]; }
           - api: 29
             screen: "true"
             filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest,io.github.overcuriousity.learnharness.OldEngineTest
@@ -75,6 +75,7 @@ jobs:
             adb shell dumpsys webviewupdate | grep -m1 "Current WebView package"
             ${{ matrix.screen }}
             adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb shell settings put secure immersive_mode_confirmations confirmed
             nohup adb logcat > logcat.txt 2>&1 &
             failed=0; ./gradlew connectedDebugAndroidTest ${{ matrix.filter }} || failed=1; { ${{ matrix.after }}; } || failed=1; exit $failed
       - if: always()
