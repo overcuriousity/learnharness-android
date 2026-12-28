@@ -165,6 +165,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     }
 
     private fun onWidthChanged() {
+        if (pageScript == null) return // Nothing is loaded yet; connect() uses the width of that moment.
         installPageScript(settings.server ?: return)
         web.evaluateJavascript("window.__lhApp && __lhApp.setWidth(${pageWidth()})", null)
     }

@@ -2,6 +2,7 @@ package io.github.overcuriousity.learnharness
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
@@ -14,7 +15,6 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.TextView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 
 /** Uses the app the way a person does: reads what is visible, types, taps. */
 class AppRobot : AutoCloseable {
-    lateinit var scenario: ActivityScenario<MainActivity>
+    lateinit var activity: MainActivity
         private set
 
     init {
@@ -35,11 +35,22 @@ class AppRobot : AutoCloseable {
         for (file in listOf("settings", "login")) context.deleteSharedPreferences(file)
     }
 
-    fun launch() = apply { scenario = ActivityScenario.launch(MainActivity::class.java) }
+    /** Not with ActivityScenario, which waits 45 seconds for something at every close here. */
+    fun launch() = apply {
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        waitUntil({ "the app did not start" }) { inFront() is MainActivity }
+        activity = inFront() as MainActivity
+    }
+
+    private fun inFront() = onMain { activities(Stage.RESUMED).firstOrNull() }
+
+    private fun activities(stage: Stage) = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage)
+
+    fun isClosed() = onMain { activity in activities(Stage.DESTROYED) || activity.isDestroyed }
 
     /** Closes and opens the app. WebView keeps accepted certificates while the process lives, so it is told to forget them. */
     fun restart() {
-        scenario.close()
+        close()
         onMain { WebView(context).apply { clearSslPreferences(); destroy() } }
         launch()
     }
@@ -51,7 +62,12 @@ class AppRobot : AutoCloseable {
         waitForPage("Page /")
     }
 
-    override fun close() { if (::scenario.isInitialized) scenario.close() }
+    override fun close() {
+        onMain { for (stage in Stage.entries - Stage.DESTROYED) for (each in activities(stage)) each.finish() }
+        waitUntil({ "the app did not close" }) { inFront() == null }
+    }
+
+    fun turn(orientation: Int) = onMain { activity.requestedOrientation = orientation }
 
     // Native screens
 
@@ -78,7 +94,7 @@ class AppRobot : AutoCloseable {
         }
         onMain {
             // The app's settings are an activity of their own, so ask for the one in front.
-            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.let { walk(it.window.decorView) }
+            inFront()?.let { walk(it.window.decorView) }
         }
         return found
     }
@@ -89,11 +105,7 @@ class AppRobot : AutoCloseable {
 
     // The web page
 
-    fun <T> withWebView(use: (WebView) -> T): T {
-        var result: Result<T>? = null
-        scenario.onActivity { result = runCatching { use(it.web) } }
-        return result!!.getOrThrow()
-    }
+    fun <T> withWebView(use: (WebView) -> T): T = onMain { use(activity.web) }
 
     fun js(expression: String): String {
         val done = CountDownLatch(1)
@@ -139,13 +151,7 @@ class AppRobot : AutoCloseable {
 
     /** The page is there and nothing covers it. */
     fun waitForPage(text: String) = waitUntil({ "page shows \"${pageText()}\", screen shows ${visibleTexts()}" }) {
-        pageText() == text && !withCover()
-    }
-
-    private fun withCover(): Boolean {
-        var covered = false
-        scenario.onActivity { covered = it.isCovered }
-        return covered
+        pageText() == text && !onMain { activity.isCovered }
     }
 
     companion object {

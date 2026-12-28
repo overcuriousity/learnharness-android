@@ -52,9 +52,9 @@ class LookTest {
         app.launchTrusting(server)
         waitForWidth(930)
         app.js("window.stillHere = 'yes'")
-        app.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        app.turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
         waitForWidth(1240)
-        app.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        app.turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         waitForWidth(930)
         assertEquals("yes", app.js("window.stillHere"))
     }

@@ -163,7 +163,7 @@ class ConnectTest {
         val server = server()
         app.launchTrusting(server)
         app.js("window.stillHere = 'yes'")
-        app.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        app.turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
         waitUntil({ "not turned" }) { app.withWebView { it.width > it.height } }
         assertEquals("yes", app.js("window.stillHere"))
         assertEquals(1, server.count("/"))

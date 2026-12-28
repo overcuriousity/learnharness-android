@@ -74,6 +74,7 @@ jobs:
           script: |
             adb shell dumpsys webviewupdate | grep -m1 "Current WebView package"
             ${{ matrix.screen }}
+            nohup adb logcat > logcat.txt 2>&1 &
             ./gradlew connectedDebugAndroidTest ${{ matrix.filter }}
             ${{ matrix.after }}
       - if: always()
@@ -82,4 +83,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: device-reports-${{ matrix.api }}
-          path: app/build/reports/androidTests
+          path: |
+            app/build/reports/androidTests
+            logcat.txt

@@ -3,7 +3,6 @@ package io.github.overcuriousity.learnharness
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
-import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
@@ -86,7 +85,7 @@ class NavigationTest {
         app.back()
         app.waitForPage("Page /")
         app.back()
-        waitUntil({ "still ${app.scenario.state}" }) { app.scenario.state == Lifecycle.State.DESTROYED }
+        waitUntil({ "the app is still open" }) { app.isClosed() }
         assertEquals(emptyList<Intent>(), sent())
     }
 
