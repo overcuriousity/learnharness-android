@@ -47,7 +47,7 @@ jobs:
           - api: 35
             screen: adb shell wm size 1404x1872 && adb shell wm density 227
             filter: -Pandroid.testInstrumentationRunnerArguments.notAnnotation=io.github.overcuriousity.learnharness.OldEngine
-            after: { ./gradlew installDebug && scripts/restart-test.sh; first=$?; scripts/update-test.sh && [ $first = 0 ]; }
+            after: ./gradlew installDebug && scripts/restart-test.sh; first=$?; scripts/update-test.sh && [ $first = 0 ]
           - api: 29
             screen: "true"
             filter: -Pandroid.testInstrumentationRunnerArguments.class=io.github.overcuriousity.learnharness.LaunchTest,io.github.overcuriousity.learnharness.OldEngineTest
