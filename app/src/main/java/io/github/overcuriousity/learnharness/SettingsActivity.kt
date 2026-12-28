@@ -25,7 +25,9 @@ class SettingsActivity : Activity() {
             note.text = when (val result = parseServerAddress(address.text.toString())) {
                 is AddressResult.Invalid -> result.message
                 is AddressResult.Ok -> {
+                    val changed = settings.server != result.address
                     settings.server = result.address
+                    if (changed) restart()
                     address.setText(result.address.shown)
                     getString(R.string.saved)
                 }
@@ -59,7 +61,10 @@ class SettingsActivity : Activity() {
         findViewById<TextView>(R.id.version).text = getString(R.string.version, BuildConfig.VERSION_NAME)
     }
 
-    /** The web view keeps accepted logins and certificates until its process ends. */
+    /**
+     * The web view keeps accepted logins, certificates and open connections
+     * until its process ends, and would use them without asking.
+     */
     private fun restart() {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         exitProcess(0)

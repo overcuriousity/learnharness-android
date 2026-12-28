@@ -15,7 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Forgetting restarts the app's process, which would end these tests too; scripts/restart-test.sh checks that. */
+/** Forgetting something and another address restart the app's process, which would end these tests too; scripts/restart-test.sh checks that. */
 @RunWith(AndroidJUnit4::class)
 class SettingsTest {
     private lateinit var app: AppRobot
@@ -66,10 +66,9 @@ class SettingsTest {
         app.launch().waitForText("The server can't be reached")
         app.tap("App settings")
         app.waitForText("Text size")
-        app.type(server.address.shown)
-        app.tap("Save")
+        assertTrue(app.isShown("localhost:1"))
         app.back()
-        app.waitForText("Trust this server?")
+        app.waitForText("The server can't be reached")
     }
 
     @Test
@@ -139,23 +138,6 @@ class SettingsTest {
         assertEquals(null, settings.pinnedFingerprint)
         assertEquals("/", settings.lastPath)
         assertEquals(null, CredentialStore(AppRobot.context).load())
-    }
-
-    @Test
-    fun goingBackToAnEarlierServerAsksAgain() {
-        TestServer(answer = ::answer).use { other ->
-            app.launchTrusting(server)
-            for (next in listOf(other, server)) {
-                openSettings()
-                app.type(next.address.shown)
-                app.tap("Save")
-                app.back()
-                app.waitForText("Trust this server?")
-                assertTrue(app.isShown(next.fingerprint))
-                app.tap("Trust this certificate")
-                app.waitForPage("Page /")
-            }
-        }
     }
 
     private fun expectRefused() {
