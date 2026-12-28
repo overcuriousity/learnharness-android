@@ -11,7 +11,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.Toast
+import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
@@ -30,6 +30,7 @@ import java.security.cert.X509Certificate
 class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.Events {
     private lateinit var settings: AppSettings
     private lateinit var screen: MessageScreen
+    private lateinit var note: TextView
 
     @VisibleForTesting
     internal lateinit var web: WebView
@@ -63,6 +64,8 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         screen = MessageScreen(this)
         root.addView(web, MATCH_PARENT, MATCH_PARENT)
         root.addView(screen, MATCH_PARENT, MATCH_PARENT)
+        note = layoutInflater.inflate(R.layout.note, root, false) as TextView
+        root.addView(note)
         setContentView(root)
         fillTheScreen(root)
         setUpWebView()
@@ -70,8 +73,8 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     }
 
     /** Back from the app's settings: apply what has changed, and load nothing if nothing has. */
-    override fun onStart() {
-        super.onStart()
+    override fun onResume() {
+        super.onResume()
         if (loaded != current()) connect() else if (shownTextPercent != settings.textPercent) onWidthChanged()
     }
 
@@ -230,6 +233,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
 
     override fun onUnknownCertificate(certificate: X509Certificate, old: String?, answer: (Boolean) -> Unit) {
         val server = settings.server ?: return answer(false)
+        if (failed) return answer(false) // The user has just refused; what is left of the page asks again.
         web.removeCallbacks(showConnecting)
         screen.showCertificate(server, certificate, old, trust = {
             continueConnecting()
@@ -244,6 +248,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     }
 
     override fun onLoginNeeded(rejected: Login?, answer: (Login?) -> Unit) {
+        if (failed) return answer(null) // The same: the page shown instead asks once more.
         web.removeCallbacks(showConnecting)
         screen.showLogin(rejected, onLogin = {
             continueConnecting()
@@ -298,13 +303,23 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         if (!isCovered && web.canGoBack()) web.goBack() else finish()
     }
 
-    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    /** Like a toast, but without its fading, which leaves traces on e-paper. */
+    private fun say(text: Int) {
+        note.setText(text)
+        note.isVisible = true
+        note.removeCallbacks(hideNote)
+        note.postDelayed(hideNote, NOTE_MS)
+    }
+
+    private val hideNote = Runnable { note.isVisible = false }
 
     override fun onPageProcessGone() = recreate()
 
     private companion object {
         /** Quick connections shouldn't cost an extra redraw of the screen. */
         const val CONNECTING_DELAY_MS = 1000L
+
+        const val NOTE_MS = 5000L
 
         const val PICK_FILES = 1
 

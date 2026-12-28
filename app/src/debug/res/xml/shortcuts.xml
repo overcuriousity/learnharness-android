@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/app_settings">
+        <!-- A copy of the one in main: the package can only be named literally, and debug builds have another. -->
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.overcuriousity.learnharness.MainActivity"
+            android:targetPackage="io.github.overcuriousity.learnharness.debug" />
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.overcuriousity.learnharness.SettingsActivity"
+            android:targetPackage="io.github.overcuriousity.learnharness.debug" />
+    </shortcut>
+</shortcuts>

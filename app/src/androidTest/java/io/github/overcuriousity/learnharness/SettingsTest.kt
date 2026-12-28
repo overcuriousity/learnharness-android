@@ -76,8 +76,14 @@ class SettingsTest {
         val shortcut = AppRobot.context.getSystemService(ShortcutManager::class.java).manifestShortcuts.single()
         assertEquals("App settings", shortcut.shortLabel.toString())
         app.launchTrusting(server)
-        AppRobot.context.startActivity(shortcut.intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // The home screen starts it with these flags.
+        val intents = shortcut.intents!!
+        intents[0].addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        AppRobot.context.startActivities(intents)
         app.waitForText("Text size")
+        app.back()
+        app.waitForMainScreen()
+        app.waitForPage("Page /")
     }
 
     @Test
@@ -87,12 +93,12 @@ class SettingsTest {
             openSettings()
             app.tap(choice)
             app.back()
-            waitUntil({ "$choice: ${app.js("innerWidth")}" }) { app.js("innerWidth") == "$width" }
+            waitUntil({ "$choice: ${app.js("innerWidth")}" }) { app.js("innerWidth").toInt() - width in -1..0 }
         }
         assertEquals(1, server.count("/"))
         app.restart()
         app.waitForPage("Page /")
-        waitUntil({ "after restart: ${app.js("innerWidth")}" }) { app.js("innerWidth") == "744" }
+        waitUntil({ "after restart: ${app.js("innerWidth")}" }) { app.js("innerWidth").toInt() in 743..744 }
     }
 
     @Test

@@ -75,8 +75,7 @@ jobs:
             adb shell dumpsys webviewupdate | grep -m1 "Current WebView package"
             ${{ matrix.screen }}
             nohup adb logcat > logcat.txt 2>&1 &
-            ./gradlew connectedDebugAndroidTest ${{ matrix.filter }}
-            ${{ matrix.after }}
+            failed=0; ./gradlew connectedDebugAndroidTest ${{ matrix.filter }} || failed=1; { ${{ matrix.after }}; } || failed=1; exit $failed
       - if: always()
         run: python3 scripts/failed-tests.py
       - if: failure()

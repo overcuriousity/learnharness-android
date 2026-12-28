@@ -177,6 +177,9 @@ class ConnectTest {
         AppRobot.shell("settings put secure show_ime_with_hard_keyboard 1")
         val before = app.withWebView { it.height }
         app.click("field")
-        waitUntil({ "page height stayed $before" }) { app.withWebView { it.height } < before - 100 }
+        waitUntil({
+            "page height stayed $before; in focus: ${app.js("document.activeElement.id")}; " +
+                AppRobot.shell("dumpsys input_method").lines().filter { "mInputShown" in it || "mCurMethodId" in it || "mSelectedMethodId" in it }
+        }) { app.withWebView { it.height } < before - 100 }
     }
 }

@@ -9,7 +9,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityEvent
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -38,7 +37,11 @@ class AppRobot : AutoCloseable {
     /** Not with ActivityScenario, which waits 45 seconds for something at every close here. */
     fun launch() = apply {
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        waitUntil({ "the app did not start" }) { inFront() is MainActivity }
+        waitForMainScreen()
+    }
+
+    fun waitForMainScreen() {
+        waitUntil({ "the main screen is not in front" }) { inFront() is MainActivity }
         activity = inFront() as MainActivity
     }
 
@@ -137,14 +140,6 @@ class AppRobot : AutoCloseable {
         ).split(' ').map(String::toFloat)
         val scale = withWebView { it.width } / width
         touch(x * scale, y * scale)
-    }
-
-    fun waitForToast(text: String, action: () -> Unit) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeAndWaitForEvent(
-            action,
-            { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { line -> line.toString() == text } },
-            10_000,
-        )
     }
 
     fun pageText() = js("document.getElementById('text')?.textContent ?? ''")

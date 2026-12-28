@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** The page script inside the real web view. What it does to LearnHarness itself is checked by look/look.mjs. */
 @RunWith(AndroidJUnit4::class)
@@ -42,9 +43,10 @@ class LookTest {
         server.close()
     }
 
+    /** The web view may round a width down that isn't a whole number of pixels. */
     private fun waitForWidth(width: Int) =
         waitUntil({ "innerWidth ${app.js("innerWidth")}, visible ${app.js("visualViewport.width")}" }) {
-            app.js("innerWidth") == "$width" && app.js("Math.round(visualViewport.width)") == "$width"
+            (app.js("innerWidth").toInt() - width) in -1..0 && abs(app.js("visualViewport.width").toDouble() - width) < 1
         }
 
     @Test
