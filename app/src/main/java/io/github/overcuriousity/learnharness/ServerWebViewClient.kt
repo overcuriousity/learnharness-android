@@ -1,0 +1,92 @@
+package io.github.overcuriousity.learnharness
+
+import android.annotation.SuppressLint
+import android.net.http.SslError
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import java.net.HttpURLConnection
+import java.security.cert.X509Certificate
+
+/** Applies the app's rules to what the web view reports about the [server]. */
+open class ServerWebViewClient(
+    private val server: ServerAddress,
+    private val settings: AppSettings,
+    private val events: Events,
+) : WebViewClient() {
+    interface Events {
+        /** The page is on the screen. */
+        fun onPageShown()
+
+        fun onPageFailed(reason: String)
+
+        fun onAddressChanged(path: String)
+
+        /** Ask the user; [answer] must be called exactly once. */
+        fun onUnknownCertificate(certificate: X509Certificate, old: String?, answer: (Boolean) -> Unit)
+
+        /** The page's process is gone; the web view can't be used any more. */
+        fun onPageProcessGone()
+    }
+
+    /** Several requests can fail on the same certificate at once; they share one question. */
+    private var askingAbout: String? = null
+    private val waiting = mutableListOf<SslErrorHandler>()
+
+    // The whole point of the app's certificate handling: only the certificate
+    // the user has confirmed for this server gets through.
+    @SuppressLint("WebViewClientOnReceivedSslError")
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        val certificate = error.certificate.x509Certificate
+        val (host, port) = originOf(error.url) ?: return handler.cancel()
+        if (certificate == null) return handler.cancel()
+        val seen = fingerprint(certificate.encoded)
+        when (val decision = decideCertificate(server, host, port, seen, settings.pinnedFingerprint)) {
+            CertificateDecision.Accept -> handler.proceed()
+            CertificateDecision.Refuse -> handler.cancel()
+            CertificateDecision.AskFirst -> ask(certificate, seen, null, handler)
+            is CertificateDecision.AskChanged -> ask(certificate, seen, decision.old, handler)
+        }
+    }
+
+    private fun ask(certificate: X509Certificate, seen: String, old: String?, handler: SslErrorHandler) {
+        if (askingAbout != null && askingAbout != seen) return handler.cancel()
+        waiting += handler
+        if (askingAbout == seen) return
+        askingAbout = seen
+        events.onUnknownCertificate(certificate, old) { trusted ->
+            if (trusted) settings.pinnedFingerprint = seen
+            askingAbout = null
+            val handlers = waiting.toList()
+            waiting.clear()
+            for (each in handlers) if (trusted) each.proceed() else each.cancel()
+        }
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+        if (request.isForMainFrame) events.onPageFailed(error.description.toString())
+    }
+
+    /** A proxy that finds no LearnHarness behind it answers in its place. */
+    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+        if (request.isForMainFrame && response.statusCode in HttpURLConnection.HTTP_BAD_GATEWAY..HttpURLConnection.HTTP_GATEWAY_TIMEOUT) {
+            events.onPageFailed("${response.statusCode} ${response.reasonPhrase}".trim())
+        }
+    }
+
+    override fun onPageCommitVisible(view: WebView, url: String) = events.onPageShown()
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        val (host, port) = originOf(url) ?: return
+        if (isServer(server, host, port)) events.onAddressChanged("/" + url.substringAfter("://").substringAfter('/', ""))
+    }
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        events.onPageProcessGone()
+        return true
+    }
+}

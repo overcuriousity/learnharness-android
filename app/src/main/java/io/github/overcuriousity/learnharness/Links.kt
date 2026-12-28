@@ -35,3 +35,9 @@ fun linkTarget(server: ServerAddress, url: String): LinkTarget {
     if (!scheme.equals("https", ignoreCase = true) || !isServer(server, host, port)) return LinkTarget.BROWSER
     return if (path == SIGN_IN_PATH) LinkTarget.SIGN_IN else LinkTarget.STAY
 }
+
+/** Host and port of an https address, or null for everything else. */
+internal fun originOf(url: String): Pair<String, Int>? {
+    val (scheme, authority) = WEB_URL.matchEntire(url)?.destructured ?: return null
+    return if (scheme.equals("https", ignoreCase = true)) hostAndPort(authority, 443) else null
+}

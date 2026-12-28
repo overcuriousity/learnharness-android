@@ -43,6 +43,10 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
+    // webkit brings this along, but in a version without the full-screen and keyboard helpers.
+    implementation("androidx.core:core-ktx:1.20.0")
+    // webkit brings this along, but in a version without the full-screen and keyboard helpers.
+    implementation("androidx.core:core-ktx:1.20.0")
 
     testImplementation("junit:junit:4.13.2")
 

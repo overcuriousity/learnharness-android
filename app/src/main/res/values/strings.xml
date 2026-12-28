@@ -1,4 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">LearnHarness</string>
+
+    <string name="server_address">Server address</string>
+    <string name="server_address_text">Enter the address of your LearnHarness server, for example learn.example.org.</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="try_again">Try again</string>
+    <string name="app_settings">App settings</string>
+
+    <string name="connecting">Connecting to %1$s…</string>
+
+    <string name="trust_title">Trust this server?</string>
+    <string name="trust_text">Android can\'t check this certificate. That is normal for one you made yourself. Compare the fingerprint with the one on your server.</string>
+    <string name="trust_details">Server: %1$s\nIssued to: %2$s\nValid until: %3$s\nSHA-256 fingerprint:\n%4$s</string>
+    <string name="trust_button">Trust this certificate</string>
+
+    <string name="changed_title">The server\'s certificate has changed</string>
+    <string name="changed_text">That is normal after you renewed it. If you didn\'t, someone may be posing as your server.</string>
+    <string name="changed_details">%1$s\n\nFingerprint until now:\n%2$s</string>
+    <string name="changed_button">Trust new certificate</string>
+    <string name="changed_refused">The new certificate was not trusted, so nothing was loaded.</string>
+
+    <string name="unreachable_title">The server can\'t be reached</string>
+    <string name="unreachable_text">LearnHarness at %1$s did not answer.</string>
 </resources>

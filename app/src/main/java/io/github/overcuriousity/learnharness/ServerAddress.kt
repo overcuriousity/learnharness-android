@@ -3,6 +3,9 @@ package io.github.overcuriousity.learnharness
 /** The one server this app talks to, always over HTTPS. [host] is lower case; IPv6 keeps its brackets. */
 data class ServerAddress(val host: String, val port: Int) {
     val origin: String get() = if (port == 443) "https://$host" else "https://$host:$port"
+
+    /** The way it is typed and shown to people. */
+    val shown: String get() = origin.removePrefix("https://")
 }
 
 sealed interface AddressResult {

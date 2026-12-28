@@ -1,0 +1,47 @@
+package io.github.overcuriousity.learnharness
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+/** What the app remembers, except the login. */
+class AppSettings(context: Context) {
+    private val store: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** Another server starts from nothing: certificate and last page belong to the old one. */
+    var server: ServerAddress?
+        get() = store.getString("host", null)?.let { ServerAddress(it, store.getInt("port", 443)) }
+        set(value) {
+            if (value == server) return
+            store.edit {
+                remove("certificate")
+                remove("lastPath")
+                if (value == null) {
+                    remove("host")
+                    remove("port")
+                } else {
+                    putString("host", value.host)
+                    putInt("port", value.port)
+                }
+            }
+        }
+
+    /** SHA-256 of the certificate the user has confirmed. */
+    var pinnedFingerprint: String?
+        get() = store.getString("certificate", null)
+        set(value) = store.edit { putString("certificate", value) }
+
+    var lastPath: String
+        get() = store.getString("lastPath", null) ?: "/"
+        set(value) = store.edit { putString("lastPath", value) }
+
+    var textPercent: Int
+        get() = store.getInt("textPercent", 100)
+        set(value) = store.edit { putInt("textPercent", value) }
+
+    var ePaperLook: Boolean
+        get() = store.getBoolean("ePaperLook", true)
+        set(value) = store.edit { putBoolean("ePaperLook", value) }
+
+    fun clear() = store.edit { clear() }
+}
