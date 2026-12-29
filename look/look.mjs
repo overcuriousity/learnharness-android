@@ -55,7 +55,7 @@ const origin = `http://127.0.0.1:${port}`;
 const serve = (port, publicOrigin) => spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
 	cwd: learnHarness,
 	stdio: "ignore",
-	env: { ...process.env, NODE_ENV: "production", LH_DATA_DIR: data, LH_AUTH_FILE: `${run}/auth.json`, LH_PUBLIC_ORIGIN: publicOrigin, LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" },
+	env: { ...process.env, NODE_ENV: "production", LH_DATA_DIR: data, LH_AUTH_FILE: `${run}/auth.json`, LH_PUBLIC_ORIGIN: publicOrigin, LH_LOGIN: "off", LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" },
 });
 const servers = [serve(port, origin), serve(port + 1, "https://another.example")];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

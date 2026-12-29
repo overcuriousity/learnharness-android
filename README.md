@@ -14,6 +14,8 @@ openssl x509 -in your-certificate.pem -noout -fingerprint -sha256
 
 On the server, set `LH_PUBLIC_ORIGIN` to exactly the address you enter in the app, for example `https://learn.example.org`.
 
+The server's own login works in the app with a password or through your OIDC provider. The provider needs a certificate Android trusts, and security keys don't work inside the app.
+
 ## Release
 
 Android installs an update only if it is signed with the same key as before, so make one key and keep a copy of it and its password:

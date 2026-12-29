@@ -126,6 +126,9 @@ class MessageScreen(context: Context, attributes: AttributeSet? = null) : Scroll
     fun showUnreachable(server: ServerAddress, reason: String, tryAgain: Action, settings: Action) =
         show(string(R.string.unreachable_title), string(R.string.unreachable_text, server.shown), reason, tryAgain, settings)
 
+    fun showProviderFailed(provider: String, reason: String, tryAgain: Action, settings: Action) =
+        show(string(R.string.provider_failed_title), string(R.string.provider_failed_text, provider), reason, tryAgain, settings)
+
     private fun string(id: Int, vararg arguments: Any) = context.getString(id, *arguments)
 
     private fun TextView.setOrHide(value: String?) {

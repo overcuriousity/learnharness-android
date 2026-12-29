@@ -24,7 +24,8 @@ class ServerWebViewClient(
         /** The page is on the screen. */
         fun onPageShown()
 
-        fun onPageFailed(reason: String)
+        /** [provider] is the host of the login provider if that failed, not the server. */
+        fun onPageFailed(reason: String, provider: String?)
 
         fun onLeave(url: String)
 
@@ -40,6 +41,12 @@ class ServerWebViewClient(
         fun onPageProcessGone()
     }
 
+    private val login = WebLogin(server)
+    private var loginEnded = false
+
+    /** The provider's page that was asked for last. */
+    private var providerPage: String? = null
+
     /** Several requests can fail on the same certificate at once; they share one question. */
     private var askingAbout: String? = null
     private val waiting = mutableListOf<SslErrorHandler>()
@@ -54,7 +61,11 @@ class ServerWebViewClient(
         val seen = fingerprint(certificate.encoded)
         when (val decision = decideCertificate(server, host, port, seen, settings.pinnedFingerprint)) {
             CertificateDecision.Accept -> handler.proceed()
-            CertificateDecision.Refuse -> handler.cancel()
+            CertificateDecision.Refuse -> {
+                handler.cancel()
+                // Not reported to onReceivedError().
+                if (error.url == providerPage) events.onPageFailed(view.context.getString(R.string.provider_certificate), host)
+            }
             CertificateDecision.AskFirst -> ask(certificate, seen, null, handler)
             is CertificateDecision.AskChanged -> ask(certificate, seen, decision.old, handler)
         }
@@ -100,26 +111,40 @@ class ServerWebViewClient(
         val url = request.url.toString()
         when (linkTarget(server, url)) {
             LinkTarget.STAY, LinkTarget.SIGN_IN -> return false
-            LinkTarget.BROWSER -> events.onLeave(url)
+            LinkTarget.BROWSER -> {
+                if (login.leadsTo(url)) {
+                    providerPage = url
+                    return false
+                }
+                events.onLeave(url)
+            }
             LinkTarget.BLOCK -> Unit
         }
         return true
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-        if (request.isForMainFrame) events.onPageFailed(error.description.toString())
+        if (request.isForMainFrame) events.onPageFailed(error.description.toString(), providerOf(request))
     }
 
     /** A proxy that finds no LearnHarness behind it answers in its place. */
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
         if (request.isForMainFrame && response.statusCode in HttpURLConnection.HTTP_BAD_GATEWAY..HttpURLConnection.HTTP_GATEWAY_TIMEOUT) {
-            events.onPageFailed("${response.statusCode} ${response.reasonPhrase}".trim())
+            events.onPageFailed("${response.statusCode} ${response.reasonPhrase}".trim(), providerOf(request))
         }
     }
 
-    override fun onPageCommitVisible(view: WebView, url: String) = events.onPageShown()
+    private fun providerOf(request: WebResourceRequest): String? =
+        originOf(request.url.toString())?.takeUnless { (host, port) -> isServer(server, host, port) }?.first
+
+    override fun onPageCommitVisible(view: WebView, url: String) {
+        if (loginEnded) view.clearHistory()
+        loginEnded = false
+        events.onPageShown()
+    }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        if (login.onPage(url)) loginEnded = true
         val (host, port) = originOf(url) ?: return
         if (isServer(server, host, port)) events.onAddressChanged("/" + url.substringAfter("://").substringAfter('/', ""))
     }

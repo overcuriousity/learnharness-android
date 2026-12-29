@@ -42,6 +42,9 @@ internal fun originOf(url: String): Pair<String, Int>? {
     return if (scheme.equals("https", ignoreCase = true)) hostAndPort(authority, 443) else null
 }
 
+/** The path of a web address, without what follows it. */
+internal fun pathOf(url: String): String = WEB_URL.matchEntire(url)?.groupValues?.get(3).orEmpty()
+
 /** Whether [host], as the web view names it when a login is asked for, is the server. It leaves out the port. */
 internal fun mayLogIn(server: ServerAddress, host: String) =
     host.removeSurrounding("[", "]").equals(server.host.removeSurrounding("[", "]"), ignoreCase = true)

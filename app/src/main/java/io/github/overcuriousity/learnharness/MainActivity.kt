@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.webkit.CookieManager
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -76,6 +77,12 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     override fun onResume() {
         super.onResume()
         if (loaded != current()) connect() else if (shownTextPercent != settings.textPercent) onWidthChanged()
+    }
+
+    /** The web view writes a new login to its storage only now and then. */
+    override fun onPause() {
+        CookieManager.getInstance().flush()
+        super.onPause()
     }
 
     private fun current() = Loaded(settings.server, settings.pinnedFingerprint, settings.ePaperLook)
@@ -214,11 +221,14 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
         screen.hide()
     }
 
-    override fun onPageFailed(reason: String) {
+    override fun onPageFailed(reason: String, provider: String?) {
         // After "Cancel" the refused connection fails too; that answer is on the screen already.
         if (failed) return
         val server = settings.server ?: return
-        fail { screen.showUnreachable(server, reason, tryAgain, openSettings) }
+        fail {
+            if (provider == null) screen.showUnreachable(server, reason, tryAgain, openSettings)
+            else screen.showProviderFailed(provider, reason, tryAgain, openSettings)
+        }
     }
 
     private fun fail(show: () -> Unit) {
@@ -228,7 +238,7 @@ class MainActivity : Activity(), ServerWebViewClient.Events, ServerChromeClient.
     }
 
     override fun onAddressChanged(path: String) {
-        if (!failed && !path.startsWith("/api/")) settings.lastPath = path
+        if (!failed && isWorthRemembering(path)) settings.lastPath = path
     }
 
     override fun onUnknownCertificate(certificate: X509Certificate, old: String?, answer: (Boolean) -> Unit) {

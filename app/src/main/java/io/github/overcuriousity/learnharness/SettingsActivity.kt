@@ -27,7 +27,7 @@ class SettingsActivity : Activity() {
                 is AddressResult.Ok -> {
                     val changed = settings.server != result.address
                     settings.server = result.address
-                    if (changed) restart()
+                    if (changed) forgetLogin(this, ::restart)
                     address.setText(result.address.shown)
                     getString(R.string.saved)
                 }
@@ -51,8 +51,7 @@ class SettingsActivity : Activity() {
         look.setOnCheckedChangeListener { _, on -> settings.ePaperLook = on }
 
         findViewById<Button>(R.id.forget_login).setOnClickListener {
-            CredentialStore(this).delete()
-            restart()
+            forgetLogin(this, ::restart)
         }
         findViewById<Button>(R.id.forget_certificate).setOnClickListener {
             settings.pinnedFingerprint = null
