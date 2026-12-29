@@ -4,6 +4,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.Protocol
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import java.net.InetAddress
@@ -26,6 +27,9 @@ class TestServer(port: Int = 0, answer: (RecordedRequest) -> MockResponse? = { n
 
     init {
         server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+        // With HTTP/2 the server crashes the whole test run if the web view hangs up while a
+        // request is being read: one thread frees the connection that another still looks at.
+        server.protocols = listOf(Protocol.HTTP_1_1)
         // Another server must be able to take over the address of one that was just closed.
         server.serverSocketFactory = object : ServerSocketFactory() {
             override fun createServerSocket() = object : ServerSocket() {
