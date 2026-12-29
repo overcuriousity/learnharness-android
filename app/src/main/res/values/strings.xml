@@ -34,6 +34,10 @@
     <string name="unreachable_title">The server can\'t be reached</string>
     <string name="unreachable_text">LearnHarness at %1$s did not answer.</string>
 
+    <string name="provider_failed_title">Your login provider can\'t be used here</string>
+    <string name="provider_failed_text">The page at %1$s could not be shown. Log in with your password instead.</string>
+    <string name="provider_certificate">Android doesn\'t trust its certificate.</string>
+
     <string name="refused_title">The server refuses this address</string>
     <string name="refused_text">Set LH_PUBLIC_ORIGIN on the server to exactly %1$s and restart it.</string>
 
